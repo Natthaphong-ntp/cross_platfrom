@@ -1,0 +1,282 @@
+// ==================================================
+// main.dart — 100% RUN ON FIREBASE STUDIO (FLUTTER WEB)
+// NO dart:io | NO mobile-only plugins
+// ==================================================
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:english_words/english_words.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+void main() {
+  runApp(
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (_) => FavoriteGenerator()),
+        ChangeNotifierProvider(create: (_) => TodoProvider()),
+      ],
+      child: const MyApp(),
+    ),
+  );
+}
+
+// =======================
+// APP ROOT
+// =======================
+class MyApp extends StatelessWidget {
+  const MyApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const MaterialApp(
+      debugShowCheckedModeBanner: false,
+      home: MyHomePage(),
+    );
+  }
+}
+
+// =======================
+// HOME + DRAWER
+// =======================
+class MyHomePage extends StatefulWidget {
+  const MyHomePage({super.key});
+
+  @override
+  State<MyHomePage> createState() => _MyHomePageState();
+}
+
+class _MyHomePageState extends State<MyHomePage> {
+  int _selectedIndex = 0;
+
+  final List<Widget> _pages = const [
+    GeneratorPage(),
+    FavoritePage(),
+    CrudPage(),
+    CameraWebPage(),
+    MapWebPage(),
+    YoutubeWebPage(),
+  ];
+
+  void _select(int index) {
+    setState(() => _selectedIndex = index);
+    Navigator.pop(context);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Firebase Studio Web App')),
+      drawer: Drawer(
+        child: ListView(children: [
+          const DrawerHeader(
+            decoration: BoxDecoration(color: Colors.blue),
+            child: Text('Menu', style: TextStyle(color: Colors.white)),
+          ),
+          _item('Generator', 0),
+          _item('Favorite', 1),
+          _item('CRUD', 2),
+          _item('Camera (Web)', 3),
+          _item('Map (Web)', 4),
+          _item('YouTube (Web)', 5),
+        ]),
+      ),
+      body: _pages[_selectedIndex],
+    );
+  }
+
+  ListTile _item(String title, int i) => ListTile(
+        title: Text(title),
+        onTap: () => _select(i),
+      );
+}
+
+// =======================
+// PROVIDERS
+// =======================
+class FavoriteGenerator extends ChangeNotifier {
+  final List<WordPair> favorites = [];
+
+  void toggle(WordPair pair) {
+    favorites.contains(pair)
+        ? favorites.remove(pair)
+        : favorites.add(pair);
+    notifyListeners();
+  }
+}
+
+class TodoProvider extends ChangeNotifier {
+  final List<String> items = [];
+
+  void add(String value) {
+    if (value.isNotEmpty) {
+      items.add(value);
+      notifyListeners();
+    }
+  }
+
+  void delete(int index) {
+    items.removeAt(index);
+    notifyListeners();
+  }
+}
+
+// =======================
+// GENERATOR PAGE
+// =======================
+class GeneratorPage extends StatelessWidget {
+  const GeneratorPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final pair = WordPair.random();
+    final provider = context.watch<FavoriteGenerator>();
+
+    return Center(
+      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Text(pair.asPascalCase, style: const TextStyle(fontSize: 28)),
+          ),
+        ),
+        ElevatedButton(
+          onPressed: () => provider.toggle(pair),
+          child: const Text('Favorite'),
+        )
+      ]),
+    );
+  }
+}
+
+// =======================
+// FAVORITE PAGE
+// =======================
+class FavoritePage extends StatelessWidget {
+  const FavoritePage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final favs = context.watch<FavoriteGenerator>().favorites;
+
+    if (favs.isEmpty) {
+      return const Center(child: Text('No favorites'));
+    }
+
+    return ListView(
+      children: favs
+          .map((e) => ListTile(title: Text(e.asPascalCase)))
+          .toList(),
+    );
+  }
+}
+
+// =======================
+// CRUD PAGE (WEB SAFE)
+// =======================
+class CrudPage extends StatelessWidget {
+  const CrudPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = TextEditingController();
+    final provider = context.watch<TodoProvider>();
+
+    return Column(children: [
+      Padding(
+        padding: const EdgeInsets.all(8),
+        child: TextField(
+          controller: controller,
+          decoration: const InputDecoration(labelText: 'Add item'),
+        ),
+      ),
+      ElevatedButton(
+        onPressed: () {
+          provider.add(controller.text);
+          controller.clear();
+        },
+        child: const Text('CREATE'),
+      ),
+      Expanded(
+        child: ListView.builder(
+          itemCount: provider.items.length,
+          itemBuilder: (_, i) => ListTile(
+            title: Text(provider.items[i]),
+            trailing: IconButton(
+              icon: const Icon(Icons.delete),
+              onPressed: () => provider.delete(i),
+            ),
+          ),
+        ),
+      )
+    ]);
+  }
+}
+
+// =======================
+// CAMERA (WEB VERSION)
+// =======================
+class CameraWebPage extends StatelessWidget {
+  const CameraWebPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+        const Icon(Icons.camera_alt, size: 80),
+        const SizedBox(height: 16),
+        const Text('Camera on Web uses browser permission'),
+        ElevatedButton(
+          onPressed: () async {
+            await launchUrl(Uri.parse('https://webcamtests.com'));
+          },
+          child: const Text('Open Web Camera'),
+        )
+      ]),
+    );
+  }
+}
+
+// =======================
+// MAP (WEB VERSION)
+// =======================
+class MapWebPage extends StatelessWidget {
+  const MapWebPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+        const Icon(Icons.map, size: 80),
+        const SizedBox(height: 16),
+        ElevatedButton(
+          onPressed: () async {
+            await launchUrl(Uri.parse('https://www.google.com/maps/@13.7563,100.5018,12z'));
+          },
+          child: const Text('Open Google Map'),
+        )
+      ]),
+    );
+  }
+}
+
+// =======================
+// YOUTUBE (WEB SAFE)
+// =======================
+class YoutubeWebPage extends StatelessWidget {
+  const YoutubeWebPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+        const Icon(Icons.play_circle_fill, size: 80),
+        const SizedBox(height: 16),
+        ElevatedButton(
+          onPressed: () async {
+            await launchUrl(Uri.parse('https://www.youtube.com/watch?v=dQw4w9WgXcQ'));
+          },
+          child: const Text('Play YouTube Video'),
+        )
+      ]),
+    );
+  }
+}
